@@ -22,7 +22,7 @@ sleep 2
 
 # Start server in background
 echo "${Y}Starting Wave server on localhost:9898...${N}"
-uv run uvicorn wave_client_server.wave_server:app --host 0.0.0.0 --port 9898 > /tmp/wave-server.log 2>&1 &
+uv run uvicorn wave_client_server.wave_server:app --host 127.0.0.1 --port 9898 > /tmp/wave-server.log 2>&1 &
 SERVER_PID=$!
 sleep 3
 echo "${G}Server started (PID: $SERVER_PID)${N}"
