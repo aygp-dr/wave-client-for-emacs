@@ -64,11 +64,16 @@ def python_problems(source: str) -> list[str]:
 def tracked_files() -> list[str]:
     listing = subprocess.run(
         ["git", "-C", str(REPO), "ls-files", "-z"],
-        check=True, capture_output=True, text=True,
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout
     return [
-        name for name in listing.split("\0")
-        if name and not name.startswith(SKIPPED) and name != THIS_FILE
+        name
+        for name in listing.split("\0")
+        if name
+        and not name.startswith(SKIPPED)
+        and name != THIS_FILE
         and (REPO / name).is_file()
     ]
 
@@ -89,37 +94,46 @@ def test_no_tracked_default_opens_to_the_network():
     assert not problems, "\n".join(problems)
 
 
-@pytest.mark.parametrize("line", [
-    "uv run uvicorn pkg.mod:app --host 0.0.0.0 --port 1",
-    "uv run uvicorn pkg.mod:app --port 1",
-    "uv run uvicorn pkg.mod:app --host 192.168.1.5",
-    "uv run uvicorn pkg.mod:app --host $(HOST)",
-    "uv run uvicorn pkg.mod:app --host ::",
-    "uv run uvicorn pkg.mod:app \\\n  --port 1 --reload",
-    "npx @stoplight/prism-cli mock spec.yaml --port 4010",
-    "podman run -d -p 9897:9898 image",
-    "docker run --publish=0.0.0.0:1:1 image",
-])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "uv run uvicorn pkg.mod:app --host 0.0.0.0 --port 1",
+        "uv run uvicorn pkg.mod:app --port 1",
+        "uv run uvicorn pkg.mod:app --host 192.168.1.5",
+        "uv run uvicorn pkg.mod:app --host $(HOST)",
+        "uv run uvicorn pkg.mod:app --host ::",
+        "uv run uvicorn pkg.mod:app \\\n  --port 1 --reload",
+        "npx @stoplight/prism-cli mock spec.yaml --port 4010",
+        "podman run -d -p 9897:9898 image",
+        "docker run --publish=0.0.0.0:1:1 image",
+    ],
+)
 def test_check_rejects_open_commands(line):
     assert command_problems(line)
 
 
-@pytest.mark.parametrize("line", [
-    "uv run uvicorn pkg.mod:app --host 127.0.0.1 --port 1",
-    "uv run uvicorn pkg.mod:app \\\n  --host 127.0.0.1",
-    "uv run uvicorn pkg.mod:app --host ::1",
-    "podman run -d -p 127.0.0.1:9897:9898 image",
-])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "uv run uvicorn pkg.mod:app --host 127.0.0.1 --port 1",
+        "uv run uvicorn pkg.mod:app \\\n  --host 127.0.0.1",
+        "uv run uvicorn pkg.mod:app --host ::1",
+        "podman run -d -p 127.0.0.1:9897:9898 image",
+    ],
+)
 def test_check_accepts_loopback_commands(line):
     assert not command_problems(line)
 
 
-@pytest.mark.parametrize("call, is_open", [
-    ('uvicorn.run(app, host="0.0.0.0")', True),
-    ('uvicorn.run(app, host="")', True),
-    ("uvicorn.run(app)", True),
-    ("uvicorn.run(app, host=HOST)", True),
-    ('uvicorn.run(app, host="127.0.0.1", reload=True)', False),
-])
+@pytest.mark.parametrize(
+    "call, is_open",
+    [
+        ('uvicorn.run(app, host="0.0.0.0")', True),
+        ('uvicorn.run(app, host="")', True),
+        ("uvicorn.run(app)", True),
+        ("uvicorn.run(app, host=HOST)", True),
+        ('uvicorn.run(app, host="127.0.0.1", reload=True)', False),
+    ],
+)
 def test_check_reads_python_calls(call, is_open):
     assert bool(python_problems(call)) == is_open
