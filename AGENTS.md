@@ -2,6 +2,14 @@
 
 This project uses **bd** (beads) for issue tracking. Run `bd onboard` to get started.
 
+## Server code is frozen
+
+The Wave server moved to [aygp-dr/tide](https://github.com/aygp-dr/tide) on
+2026-12-01 (tide PR 1, from commit 7bb9aa4). Don't change
+`src/wave_client_server/` here without the owner's OK: server fixes go to
+tide. This copy stays until the gate in tide's `docs/server-migration.org`
+passes, and removing it needs the owner's go.
+
 ## Quick Reference
 
 ```bash

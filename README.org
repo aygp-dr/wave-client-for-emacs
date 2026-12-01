@@ -15,6 +15,10 @@ This repository contains:
 
 [[https://live.staticflickr.com/4023/4639702964_b6fcef2a3f_b.jpg]]
 
+*The server code here is frozen.* It moved to [[https://github.com/aygp-dr/tide][aygp-dr/tide]] on 2026-12-01, and server
+fixes go there. This copy stays until the gate in tide's
+=docs/server-migration.org= passes.
+
 * Quick Start
 
 ** Running the Local Server
