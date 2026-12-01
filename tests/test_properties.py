@@ -24,7 +24,9 @@ SETTINGS = settings(deadline=None, suppress_health_check=[HealthCheck.too_slow])
 
 @contextmanager
 def world_client(world):
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine)
     session = Session()
@@ -70,14 +72,23 @@ def tree_ids(blips, parent=None, out=None):
 def test_folder_counts_match_listings_and_spam_trash_exclusive(world):
     with world_client(world) as (client, _):
         for user in synthetic.known_users(world):
-            counts = {f["name"]: f for f in client.get("/api/folders", auth=login(user)).json()}
+            counts = {
+                f["name"]: f
+                for f in client.get("/api/folders", auth=login(user)).json()
+            }
             listed = {}
             for name in counts:
-                rows = client.get("/api/waves", params={"folder": name}, auth=login(user)).json()
+                rows = client.get(
+                    "/api/waves", params={"folder": name}, auth=login(user)
+                ).json()
                 listed[name] = {r["id"] for r in rows}
                 assert counts[name]["total"] == len(rows)
-                assert counts[name]["unread"] == sum(1 for r in rows if r["unread_count"])
-            elsewhere = set().union(*(listed[n] for n in FOLDERS if n not in ("spam", "trash")))
+                assert counts[name]["unread"] == sum(
+                    1 for r in rows if r["unread_count"]
+                )
+            elsewhere = set().union(
+                *(listed[n] for n in FOLDERS if n not in ("spam", "trash"))
+            )
             assert not (listed["spam"] | listed["trash"]) & elsewhere
             assert listed["inbox"] <= listed["all"]
 
@@ -87,11 +98,24 @@ def test_folder_counts_match_listings_and_spam_trash_exclusive(world):
 def test_visibility_is_participation_or_public(world):
     with world_client(world) as (client, _):
         for user in synthetic.known_users(world):
-            seen = {r["id"] for r in client.get("/api/waves", params={"folder": "all"}, auth=login(user)).json()}
-            spam_or_trash = {s.wave_id for s in world.states if s.user == user and (s.spam or s.trashed)}
-            expected = {w.wave_id for w in world.waves
-                        if user in w.participants or synthetic.PUBLIC in w.participants
-                        or any(b.author == user for b in w.blips)}
+            seen = {
+                r["id"]
+                for r in client.get(
+                    "/api/waves", params={"folder": "all"}, auth=login(user)
+                ).json()
+            }
+            spam_or_trash = {
+                s.wave_id
+                for s in world.states
+                if s.user == user and (s.spam or s.trashed)
+            }
+            expected = {
+                w.wave_id
+                for w in world.waves
+                if user in w.participants
+                or synthetic.PUBLIC in w.participants
+                or any(b.author == user for b in w.blips)
+            }
             assert seen == expected - spam_or_trash
 
 
@@ -101,14 +125,25 @@ def test_view_tree_is_the_thread_structure(world):
     with world_client(world) as (client, _):
         for wave in world.waves:
             user = wave.creator
-            view = client.get(f"/api/waves/{wave.wave_id}/view", auth=login(user)).json()
+            view = client.get(
+                f"/api/waves/{wave.wave_id}/view", auth=login(user)
+            ).json()
             parents = tree_ids(view["blips"])
             assert set(parents) == {b.blip_id for b in wave.blips}
             for blip in wave.blips:
-                expected_parent = None if blip.parent in (None, "b+root") and blip.blip_id == "b+root" else blip.parent
+                expected_parent = (
+                    None
+                    if blip.parent in (None, "b+root") and blip.blip_id == "b+root"
+                    else blip.parent
+                )
                 assert parents[blip.blip_id] == expected_parent
             unread_flags = [blip["unread"] for blip in flatten(view["blips"])]
-            assert view["unread_count"] == sum(unread_flags) <= view["blip_count"] == len(wave.blips)
+            assert (
+                view["unread_count"]
+                == sum(unread_flags)
+                <= view["blip_count"]
+                == len(wave.blips)
+            )
 
 
 @SETTINGS
@@ -134,8 +169,11 @@ def test_fedone_manifest_mirrors_view_tree(world):
             for delta in body["2"]:
                 assert delta["1"]["1"] == version
                 version += len(delta["3"])
-            manifest = next(op["3"]["2"]["1"] for op in body["2"][0]["3"]
-                            if "3" in op and op["3"]["1"] == "conversation")
+            manifest = next(
+                op["3"]["2"]["1"]
+                for op in body["2"][0]["3"]
+                if "3" in op and op["3"]["1"] == "conversation"
+            )
             stack, manifest_parent, depth = [], {}, 0
             for component in manifest:
                 if "3" in component:
@@ -153,7 +191,9 @@ def test_fedone_manifest_mirrors_view_tree(world):
                     stack.pop()
                 assert depth >= 0
             assert depth == 0
-            view = client.get(f"/api/waves/{wave.wave_id}/view", auth=login(wave.creator)).json()
+            view = client.get(
+                f"/api/waves/{wave.wave_id}/view", auth=login(wave.creator)
+            ).json()
             tree = tree_ids(view["blips"])
             # top-level replies to the root sit beside it in the manifest
             normalized = {b: (None if p == "b+root" else p) for b, p in tree.items()}
@@ -163,15 +203,26 @@ def test_fedone_manifest_mirrors_view_tree(world):
 
 
 @SETTINGS
-@given(world=synthetic.worlds(), st_choice=synthetic.st.sampled_from(["yes", "no", "maybe"]))
+@given(
+    world=synthetic.worlds(),
+    st_choice=synthetic.st.sampled_from(["yes", "no", "maybe"]),
+)
 def test_vote_puts_voter_in_exactly_one_column(world, st_choice):
     with world_client(world) as (client, _):
         polls = [(w, b) for w in world.waves for b in w.blips if b.gadget is not None]
         for wave, _blip in polls:
             voter = wave.creator
-            (gadget,) = [g for g in client.post(f"/api/waves/{wave.wave_id}/gadgets/poll/vote",
-                                                json={"choice": st_choice}, auth=login(voter)).json()]
-            columns = [choice for choice, voters in gadget["votes"].items() if voter in voters]
+            (gadget,) = [
+                g
+                for g in client.post(
+                    f"/api/waves/{wave.wave_id}/gadgets/poll/vote",
+                    json={"choice": st_choice},
+                    auth=login(voter),
+                ).json()
+            ]
+            columns = [
+                choice for choice, voters in gadget["votes"].items() if voter in voters
+            ]
             assert columns == [st_choice]
 
 
@@ -180,16 +231,22 @@ def test_vote_puts_voter_in_exactly_one_column(world, st_choice):
 # World spec alone (never from user_api code). Disagreement is a bug in one
 # of them; mutation testing showed folder/search logic needed this.
 
+
 def oracle_wave(world, wave, user):
-    state = next((s for s in world.states if s.user == user and s.wave_id == wave.wave_id), None)
+    state = next(
+        (s for s in world.states if s.user == user and s.wave_id == wave.wave_id), None
+    )
     ordered = sorted(wave.blips, key=lambda b: b.minutes)
     addresses = []
     for address in [wave.creator, *wave.participants, *(b.author for b in ordered[1:])]:
         if address not in addresses:
             addresses.append(address)
     read_at_index = state.read_after_blips if state and state.read_after_blips else None
-    unread = sum(1 for index, b in enumerate(ordered, 1)
-                 if b.author != user and (read_at_index is None or index > read_at_index))
+    unread = sum(
+        1
+        for index, b in enumerate(ordered, 1)
+        if b.author != user and (read_at_index is None or index > read_at_index)
+    )
     root = ordered[0]
     return {
         "state": state,
@@ -233,8 +290,12 @@ def oracle_matches(model, wave, query):
         value = value.lower()
         names = [a.split("@")[0] for a in model["participants"]]
         if key == "is" and value in ("unread", "read", "muted", "public"):
-            ok = {"unread": model["unread_count"] > 0, "read": model["unread_count"] == 0,
-                  "muted": model["muted"], "public": model["public"]}[value]
+            ok = {
+                "unread": model["unread_count"] > 0,
+                "read": model["unread_count"] == 0,
+                "muted": model["muted"],
+                "public": model["public"],
+            }[value]
         elif key == "with" and value:
             ok = value in names or value in model["participants"]
         elif key == "by" and value:
@@ -249,8 +310,24 @@ def oracle_matches(model, wave, query):
 
 
 QUERY_TOKENS = synthetic.st.sampled_from(
-    ["is:unread", "is:read", "is:muted", "is:public", "with:alice", "with:bob", "with:erin",
-     "by:alice", "by:charlie", "tag:urgent", "tag:help", "tag:todo", "wave", "emacs", "zz-none"])
+    [
+        "is:unread",
+        "is:read",
+        "is:muted",
+        "is:public",
+        "with:alice",
+        "with:bob",
+        "with:erin",
+        "by:alice",
+        "by:charlie",
+        "tag:urgent",
+        "tag:help",
+        "tag:todo",
+        "wave",
+        "emacs",
+        "zz-none",
+    ]
+)
 
 
 @SETTINGS
@@ -259,10 +336,22 @@ def test_api_agrees_with_oracle_on_folders_and_summaries(world, data):
     with world_client(world) as (client, _):
         for user in synthetic.known_users(world):
             models = {w.wave_id: (w, oracle_wave(world, w, user)) for w in world.waves}
-            custom = sorted({m["folder"] for _, m in models.values() if m["visible"] and m["folder"]})
+            custom = sorted(
+                {
+                    m["folder"]
+                    for _, m in models.values()
+                    if m["visible"] and m["folder"]
+                }
+            )
             for folder in [*FOLDERS, *custom]:
-                rows = client.get("/api/waves", params={"folder": folder}, auth=login(user)).json()
-                expected = {wid for wid, (w, m) in models.items() if m["visible"] and oracle_folder(m, w, user, folder)}
+                rows = client.get(
+                    "/api/waves", params={"folder": folder}, auth=login(user)
+                ).json()
+                expected = {
+                    wid
+                    for wid, (w, m) in models.items()
+                    if m["visible"] and oracle_folder(m, w, user, folder)
+                }
                 assert {r["id"] for r in rows} == expected, folder
                 times = [r["last_modified"] for r in rows]
                 assert times == sorted(times, reverse=True)
@@ -278,18 +367,38 @@ def test_api_agrees_with_oracle_on_folders_and_summaries(world, data):
                     assert row["muted"] == model["muted"]
                     assert row["archived"] == model["archived"]
                     assert row["creator"] == wave.creator
-                    assert [p["address"] for p in row["participants"]] == model["participants"]
+                    assert [p["address"] for p in row["participants"]] == model[
+                        "participants"
+                    ]
                     for p in row["participants"]:
                         assert p["name"] == p["address"].split("@")[0]
-                        expected_avatar = ("/avatars/public.svg" if p["address"] == synthetic.PUBLIC
-                                           else f"/avatars/{p['address']}.svg")
+                        expected_avatar = (
+                            "/avatars/public.svg"
+                            if p["address"] == synthetic.PUBLIC
+                            else f"/avatars/{p['address']}.svg"
+                        )
                         assert p["avatar"] == expected_avatar
-            counts = {f["name"]: f for f in client.get("/api/folders", auth=login(user)).json()}
-            assert list(counts)[:len(FOLDERS)] == FOLDERS and sorted(list(counts)[len(FOLDERS):]) == custom
-            query = " ".join(data.draw(synthetic.st.lists(QUERY_TOKENS, min_size=1, max_size=2)))
-            found = client.get("/api/waves", params={"folder": "all", "q": query}, auth=login(user)).json()
-            expected = {wid for wid, (w, m) in models.items()
-                        if m["visible"] and oracle_folder(m, w, user, "all") and oracle_matches(m, w, query)}
+            counts = {
+                f["name"]: f
+                for f in client.get("/api/folders", auth=login(user)).json()
+            }
+            assert (
+                list(counts)[: len(FOLDERS)] == FOLDERS
+                and sorted(list(counts)[len(FOLDERS) :]) == custom
+            )
+            query = " ".join(
+                data.draw(synthetic.st.lists(QUERY_TOKENS, min_size=1, max_size=2))
+            )
+            found = client.get(
+                "/api/waves", params={"folder": "all", "q": query}, auth=login(user)
+            ).json()
+            expected = {
+                wid
+                for wid, (w, m) in models.items()
+                if m["visible"]
+                and oracle_folder(m, w, user, "all")
+                and oracle_matches(m, w, query)
+            }
             assert {r["id"] for r in found} == expected, query
 
 
@@ -298,7 +407,9 @@ def test_api_agrees_with_oracle_on_folders_and_summaries(world, data):
 def test_view_gadgets_and_blips_match_world(world):
     with world_client(world) as (client, _):
         for wave in world.waves:
-            view = client.get(f"/api/waves/{wave.wave_id}/view", auth=login(wave.creator)).json()
+            view = client.get(
+                f"/api/waves/{wave.wave_id}/view", auth=login(wave.creator)
+            ).json()
             blips = {b["id"]: b for b in flatten(view["blips"])}
             for spec in wave.blips:
                 blip = blips[spec.blip_id]
@@ -307,13 +418,22 @@ def test_view_gadgets_and_blips_match_world(world):
                 if spec.gadget is None:
                     assert blip["gadgets"] == []
                 else:
-                    assert blip["gadgets"] == [{"id": "poll", "kind": "yesnomaybe", "title": "",
-                                                "votes": spec.gadget}]
-            steps = client.get(f"/api/waves/{wave.wave_id}/history", auth=login(wave.creator)).json()
+                    assert blip["gadgets"] == [
+                        {
+                            "id": "poll",
+                            "kind": "yesnomaybe",
+                            "title": "",
+                            "votes": spec.gadget,
+                        }
+                    ]
+            steps = client.get(
+                f"/api/waves/{wave.wave_id}/history", auth=login(wave.creator)
+            ).json()
             ordered = sorted(wave.blips, key=lambda b: b.minutes)
             assert [s["step"] for s in steps] == list(range(1, len(ordered) + 1))
             assert [(s["blip_id"], s["author"], s["text"]) for s in steps] == [
-                (b.blip_id, b.author, " / ".join(b.lines)) for b in ordered]
+                (b.blip_id, b.author, " / ".join(b.lines)) for b in ordered
+            ]
 
 
 @SETTINGS
@@ -323,9 +443,14 @@ def test_fedone_updates_carry_authors_participants_and_digests(world):
         wavelets = session.query(Wavelet).all()
         index = fedone.updates_for_open_request(fedone.INDEX_WAVE_ID, wavelets, 3)
         assert len(index) == len(world.waves)
-        by_url = {json.loads(u["messageJson"])["1"]: json.loads(u["messageJson"]) for u in index}
+        by_url = {
+            json.loads(u["messageJson"])["1"]: json.loads(u["messageJson"])
+            for u in index
+        }
         for wave in world.waves:
-            body = by_url[f"wave://localhost/indexwave!indexwave/{wave.wave_id.split('!')[1]}"]
+            body = by_url[
+                f"wave://localhost/indexwave!indexwave/{wave.wave_id.split('!')[1]}"
+            ]
             (delta,) = body["2"]
             assert delta["2"] == wave.creator
             assert [op["1"] for op in delta["3"] if "1" in op] == wave.participants
@@ -333,7 +458,10 @@ def test_fedone_updates_carry_authors_participants_and_digests(world):
             assert body["4"] == {"1": len(delta["3"]), "2": ""}
 
             (update,) = fedone.updates_for_open_request(wave.wave_id, wavelets, 3)
-            assert update["messageType"] == "ProtocolWaveletUpdate" and update["version"] == 0
+            assert (
+                update["messageType"] == "ProtocolWaveletUpdate"
+                and update["version"] == 0
+            )
             conv = json.loads(update["messageJson"])
             assert conv["1"] == f"wave://localhost/{wave.wave_id}/conv+root"
             ordered = sorted(wave.blips, key=lambda b: b.minutes)
@@ -346,9 +474,20 @@ def test_fedone_updates_carry_authors_participants_and_digests(world):
             assert [op["1"] for op in first["3"] if "1" in op] == expected_participants
             blip_deltas = conv["2"][1:]
             assert [(d["2"], d["3"][0]["3"]["1"]) for d in blip_deltas] == [
-                (b.author, b.blip_id) for b in ordered]
+                (b.author, b.blip_id) for b in ordered
+            ]
             manifest = next(op["3"]["2"]["1"] for op in first["3"] if "3" in op)
-            thread_ids = [c["3"]["2"][0]["2"] for c in manifest if "3" in c and c["3"]["1"] == "thread"]
-            parents_with_children = [b.blip_id for b in ordered
-                                     if b.blip_id != "b+root" and any(c.parent == b.blip_id for c in wave.blips)]
-            assert sorted(thread_ids) == sorted(f"t+{p[2:]}" for p in parents_with_children)
+            thread_ids = [
+                c["3"]["2"][0]["2"]
+                for c in manifest
+                if "3" in c and c["3"]["1"] == "thread"
+            ]
+            parents_with_children = [
+                b.blip_id
+                for b in ordered
+                if b.blip_id != "b+root"
+                and any(c.parent == b.blip_id for c in wave.blips)
+            ]
+            assert sorted(thread_ids) == sorted(
+                f"t+{p[2:]}" for p in parents_with_children
+            )

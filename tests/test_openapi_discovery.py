@@ -18,8 +18,16 @@ def test_openapi_served_at_root_and_under_api():
 def test_spec_has_servers_and_readable_operation_ids():
     spec = client.get("/openapi.json").json()
     assert spec["servers"][0]["url"]
-    operation_ids = {op["operationId"] for path in spec["paths"].values() for op in path.values()}
-    assert {"root", "health_check", "get_inbox", "get_wave", "submit_delta"} <= operation_ids
+    operation_ids = {
+        op["operationId"] for path in spec["paths"].values() for op in path.values()
+    }
+    assert {
+        "root",
+        "health_check",
+        "get_inbox",
+        "get_wave",
+        "submit_delta",
+    } <= operation_ids
     assert "/openapi.json" not in spec["paths"]
 
 
