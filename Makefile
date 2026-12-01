@@ -44,7 +44,7 @@ dev: install ## Run development server
 	uv run wave-client-server
 
 server: install ## Run production server
-	uv run uvicorn wave_client_server.wave_server:app --host 0.0.0.0 --port 9898
+	uv run uvicorn wave_client_server.wave_server:app --host 127.0.0.1 --port 9898
 
 test: test-python test-elisp ## Run all tests
 
@@ -168,7 +168,7 @@ ws-test-interactive: ## Interactive WebSocket client
 mock-server: ## Run OpenAPI mock server using prism (port 4010)
 	@command -v npx >/dev/null 2>&1 || { echo "❌ npx not found. Install Node.js first."; exit 1; }
 	@echo "Starting Prism mock server on http://localhost:4010..."
-	npx @stoplight/prism-cli mock specs/wave-api.openapi.yaml --port 4010 --host 0.0.0.0
+	npx @stoplight/prism-cli mock specs/wave-api.openapi.yaml --port 4010 --host 127.0.0.1
 
 mock-validate: ## Validate OpenAPI specification with Spectral
 	@command -v npx >/dev/null 2>&1 || { echo "❌ npx not found. Install Node.js first."; exit 1; }

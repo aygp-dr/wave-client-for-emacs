@@ -43,6 +43,24 @@ jobs:
       - name: Run mypy
         run: uv run mypy src/
 
+  # Separate from python-test, which is skipped whenever lint fails.
+  loopback-default:
+    name: Localhost-only Defaults
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "latest"
+
+      - name: Check that no start command listens on the network
+        run: >-
+          uv run --no-project --python 3.11 --with pytest
+          pytest -c /dev/null --rootdir . --noconftest
+          tests/unit/test_loopback_default.py
+
   python-test:
     name: Python Tests
     runs-on: ubuntu-latest
@@ -76,7 +94,7 @@ jobs:
 
       - name: Start server for integration tests
         run: |
-          uv run uvicorn wave_client_server.wave_server:app --host 0.0.0.0 --port 9898 &
+          uv run uvicorn wave_client_server.wave_server:app --host 127.0.0.1 --port 9898 &
           sleep 5
 
       - name: Run integration tests

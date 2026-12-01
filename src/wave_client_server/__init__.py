@@ -9,5 +9,5 @@ def main() -> None:
     import uvicorn
 
     uvicorn.run(
-        "wave_client_server.wave_server:app", host="0.0.0.0", port=9898, reload=True
+        "wave_client_server.wave_server:app", host="127.0.0.1", port=9898, reload=True
     )
