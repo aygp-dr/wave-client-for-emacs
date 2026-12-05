@@ -56,7 +56,11 @@ def page(name: str) -> HTMLResponse:
 
 
 def to_login(error: str | None = None) -> RedirectResponse:
-    return RedirectResponse("/login" + (f"?error={error}" if error else ""), status_code=303, headers=NO_STORE)
+    return RedirectResponse(
+        "/login" + (f"?error={error}" if error else ""),
+        status_code=303,
+        headers=NO_STORE,
+    )
 
 
 @router.get("/admin", response_class=HTMLResponse)
@@ -91,21 +95,28 @@ def login_choices(db: Session) -> list[str]:
 
 
 @router.get("/login", response_class=HTMLResponse)
-def login_page(request: Request, error: str | None = None, db: Session = Depends(get_db)) -> HTMLResponse:
+def login_page(
+    request: Request, error: str | None = None, db: Session = Depends(get_db)
+) -> HTMLResponse:
     if not mock_login_enabled():
         raise HTTPException(status_code=404, detail="Not found")
     current = cookie_user(request, db)
     options = "\n".join(
         f'<option value="{html.escape(address)}"{" selected" if address == current else ""}>'
-        f'{html.escape(address.split("@")[0])}{" (admin)" if is_admin(address) else ""}</option>'
+        f"{html.escape(address.split('@')[0])}{' (admin)' if is_admin(address) else ''}</option>"
         for address in login_choices(db)
     )
     status_line = (
         f'<p class="signed-in">Signed in as {html.escape(current)}. '
         f'<a href="/app">Open Wave</a> · <a href="/logout">Sign out</a></p>'
-        if current else '<p class="signed-in">Not signed in.</p>'
+        if current
+        else '<p class="signed-in">Not signed in.</p>'
     )
-    error_line = f'<p class="error">{html.escape(LOGIN_ERRORS.get(error or "", ""))}</p>' if error in LOGIN_ERRORS else ""
+    error_line = (
+        f'<p class="error">{html.escape(LOGIN_ERRORS.get(error or "", ""))}</p>'
+        if error in LOGIN_ERRORS
+        else ""
+    )
     body = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -136,7 +147,9 @@ def login_page(request: Request, error: str | None = None, db: Session = Depends
 
 
 @router.post("/login")
-async def login_submit(request: Request, db: Session = Depends(get_db)) -> RedirectResponse:
+async def login_submit(
+    request: Request, db: Session = Depends(get_db)
+) -> RedirectResponse:
     if not mock_login_enabled():
         raise HTTPException(status_code=404, detail="Not found")
     form = parse_qs((await request.body()).decode("utf-8"))
@@ -149,7 +162,13 @@ async def login_submit(request: Request, db: Session = Depends(get_db)) -> Redir
     elif destination not in ("/app", "/admin"):
         destination = "/app"
     response = RedirectResponse(destination, status_code=303, headers=NO_STORE)
-    response.set_cookie(MOCK_SESSION_COOKIE, address.split("@")[0], httponly=True, samesite="lax", path="/")
+    response.set_cookie(
+        MOCK_SESSION_COOKIE,
+        address.split("@")[0],
+        httponly=True,
+        samesite="lax",
+        path="/",
+    )
     return response
 
 
@@ -165,4 +184,6 @@ def web_source(file_name: str) -> FileResponse:
     if file_name not in SOURCE_FILES:
         raise HTTPException(status_code=404, detail="Not found")
     source_path = WEB_DIR / file_name
-    return FileResponse(source_path, media_type=SOURCE_MEDIA_TYPES[source_path.suffix], headers=NO_STORE)
+    return FileResponse(
+        source_path, media_type=SOURCE_MEDIA_TYPES[source_path.suffix], headers=NO_STORE
+    )
