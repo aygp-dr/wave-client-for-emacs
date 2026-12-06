@@ -134,7 +134,9 @@ and would change what later tests see."
                  (creator (replace-regexp-in-string "@.*" "" (plist-get row :creator))))
       (ignore witness)
       (should (string-match-p (concat "\\`[1-9][0-9]* +.* " (regexp-quote creator) " *\\'") text))
-      (should (eq (get-text-property (+ (line-beginning-position) 6) 'face) 'wave-ui-unread))
+      ;; The title starts after the 6-column count and the row's flags.
+      (should (eq (get-text-property (+ (line-beginning-position) 6 (length (wave-ui--flags row))) 'face)
+                  'wave-ui-unread))
       (should (eq (get-text-property (- (line-end-position) 15) 'face) 'wave-ui-author)))))
 
 (wave-acceptance-deftest wave-ui-classic-read-row-is-plain "fully read wave"
