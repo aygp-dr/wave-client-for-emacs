@@ -127,7 +127,11 @@ def mock_login_users() -> list[str]:
 
 def admin_addresses() -> set[str]:
     """Users who are also admins over all of Wave (WAVE_ADMINS, default alice)."""
-    return {normalize_address(name.strip()) for name in os.getenv("WAVE_ADMINS", "alice").split(",") if name.strip()}
+    return {
+        normalize_address(name.strip())
+        for name in os.getenv("WAVE_ADMINS", "alice").split(",")
+        if name.strip()
+    }
 
 
 def is_admin(address: str) -> bool:
@@ -152,7 +156,9 @@ def cookie_user(request: Request, db: Session) -> str | None:
     return address if address in known_users(db) else None
 
 
-def signed_in_user(request: Request, credentials: HTTPBasicCredentials | None, db: Session) -> str | None:
+def signed_in_user(
+    request: Request, credentials: HTTPBasicCredentials | None, db: Session
+) -> str | None:
     """Basic credentials if given (wrong ones are a 401), else the mock cookie."""
     if credentials is not None:
         address = basic_user(credentials, db)
@@ -173,12 +179,16 @@ def current_user(
     return address
 
 
-def signed_in_admin(request: Request, credentials: HTTPBasicCredentials | None, db: Session) -> str | None:
+def signed_in_admin(
+    request: Request, credentials: HTTPBasicCredentials | None, db: Session
+) -> str | None:
     """admin:admin (WAVE_ADMIN_USER/PASSWORD), or a user in WAVE_ADMINS signed
     in by Basic or the mock cookie. Wrong Basic credentials are a 401."""
     if credentials is not None:
         user_ok = _equal(credentials.username, os.getenv("WAVE_ADMIN_USER", "admin"))
-        password_ok = _equal(credentials.password, os.getenv("WAVE_ADMIN_PASSWORD", "admin"))
+        password_ok = _equal(
+            credentials.password, os.getenv("WAVE_ADMIN_PASSWORD", "admin")
+        )
         if user_ok and password_ok:
             return credentials.username
         address = basic_user(credentials, db)
@@ -272,11 +282,15 @@ class NewWave(BaseModel):
 
 class NewBlip(BaseModel):
     text: str
-    parent: str | None = Field(None, description="blip id to reply to; omit to reply to the wave")
+    parent: str | None = Field(
+        None, description="blip id to reply to; omit to reply to the wave"
+    )
 
 
 class FolderMove(BaseModel):
-    name: str | None = Field(None, description="folder name; null returns the wave to the inbox")
+    name: str | None = Field(
+        None, description="folder name; null returns the wave to the inbox"
+    )
 
 
 class TagChange(BaseModel):
@@ -311,7 +325,9 @@ class AdminUser(BaseModel):
 
 
 def participant(address: str) -> Participant:
-    return Participant(address=address, name=address.split("@", 1)[0], avatar=avatar_url(address))
+    return Participant(
+        address=address, name=address.split("@", 1)[0], avatar=avatar_url(address)
+    )
 
 
 def avatar_url(address: str) -> str:
@@ -322,7 +338,11 @@ def avatar_url(address: str) -> str:
 
 def blip_id_of(wavelet: Wavelet) -> str:
     local = fedone.local_part(wavelet.wavelet_id)
-    return "b+root" if local == "conv+root" else (local if local.startswith("b+") else f"b+{local}")
+    return (
+        "b+root"
+        if local == "conv+root"
+        else (local if local.startswith("b+") else f"b+{local}")
+    )
 
 
 def wave_wavelets(db: Session) -> dict[str, list[Wavelet]]:
@@ -331,7 +351,12 @@ def wave_wavelets(db: Session) -> dict[str, list[Wavelet]]:
         if wavelet.wave_id != fedone.INDEX_WAVE_ID:
             grouped.setdefault(wavelet.wave_id, []).append(wavelet)
     for wavelets in grouped.values():
-        wavelets.sort(key=lambda w: (w.wavelet_id != f"{DOMAIN}!conv+root", w.creation_time or datetime.min))
+        wavelets.sort(
+            key=lambda w: (
+                w.wavelet_id != f"{DOMAIN}!conv+root",
+                w.creation_time or datetime.min,
+            )
+        )
     return grouped
 
 
@@ -348,7 +373,9 @@ def blip_unread(user: str, wavelet: Wavelet, read_at: datetime | None) -> bool:
     return read_at is None or (wavelet.creation_time or datetime.min) > read_at
 
 
-def state_for(db: Session, user: str, wave_id: str, create: bool = False) -> UserWaveState | None:
+def state_for(
+    db: Session, user: str, wave_id: str, create: bool = False
+) -> UserWaveState | None:
     state = db.query(UserWaveState).filter_by(user=user, wave_id=wave_id).first()
     if state is None and create:
         state = UserWaveState(user=user, wave_id=wave_id, tags=[])
@@ -381,20 +408,28 @@ def gadgets_of(wavelet: Wavelet) -> list[dict[str, Any]]:
             attributes = item.get("attributes", {})
             gadget_id = attributes.get("id", "gadget")
             tally = votes.get(gadget_id, {})
-            gadgets.append({
-                "id": gadget_id,
-                "kind": attributes.get("kind", "yesnomaybe"),
-                "title": attributes.get("title", ""),
-                "votes": {choice: tally.get(choice, []) for choice in GADGET_CHOICES},
-            })
+            gadgets.append(
+                {
+                    "id": gadget_id,
+                    "kind": attributes.get("kind", "yesnomaybe"),
+                    "title": attributes.get("title", ""),
+                    "votes": {
+                        choice: tally.get(choice, []) for choice in GADGET_CHOICES
+                    },
+                }
+            )
     return gadgets
 
 
-def summarize(user: str, wave_id: str, wavelets: list[Wavelet], state: UserWaveState | None) -> WaveSummary:
+def summarize(
+    user: str, wave_id: str, wavelets: list[Wavelet], state: UserWaveState | None
+) -> WaveSummary:
     root = wavelets[0]
     docs = root.docs or {}
     main_lines = lines_of(docs.get("main", {}).get("content", []))
-    title = fedone.plain_text(docs.get("digest", {}).get("content", [])) or (main_lines[0] if main_lines else "")
+    title = fedone.plain_text(docs.get("digest", {}).get("content", [])) or (
+        main_lines[0] if main_lines else ""
+    )
     snippet = " ".join(line for line in main_lines if line != title)[:160]
     addresses: list[str] = []
     for wavelet in wavelets:
@@ -425,7 +460,9 @@ def visible(user: str, summary: WaveSummary) -> bool:
     return summary.public or any(p.address == user for p in summary.participants)
 
 
-def in_folder(user: str, folder: str, summary: WaveSummary, state: UserWaveState | None) -> bool:
+def in_folder(
+    user: str, folder: str, summary: WaveSummary, state: UserWaveState | None
+) -> bool:
     spam = bool(state and state.spam)
     trashed = bool(state and state.trashed)
     member = any(p.address == user for p in summary.participants)
@@ -438,7 +475,11 @@ def in_folder(user: str, folder: str, summary: WaveSummary, state: UserWaveState
     if folder == "inbox":
         return member and not summary.archived and summary.folder is None
     if folder == "active":
-        return member and summary.last_modified is not None and datetime.utcnow() - summary.last_modified < ACTIVE_WINDOW
+        return (
+            member
+            and summary.last_modified is not None
+            and datetime.utcnow() - summary.last_modified < ACTIVE_WINDOW
+        )
     if folder == "all":
         return True
     if folder == "by-me":
@@ -462,7 +503,9 @@ def matches(query: str, summary: WaveSummary) -> bool:
         elif key == "is" and value == "public":
             ok = summary.public
         elif key == "with" and value:
-            ok = any(p.name == value or p.address == value for p in summary.participants)
+            ok = any(
+                p.name == value or p.address == value for p in summary.participants
+            )
         elif key == "by" and value:
             ok = summary.creator.split("@", 1)[0] == value or summary.creator == value
         elif key == "tag" and value:
@@ -474,7 +517,9 @@ def matches(query: str, summary: WaveSummary) -> bool:
     return True
 
 
-def require_wave(db: Session, user: str, wave_id: str) -> tuple[list[Wavelet], WaveSummary]:
+def require_wave(
+    db: Session, user: str, wave_id: str
+) -> tuple[list[Wavelet], WaveSummary]:
     wavelets = wave_wavelets(db).get(wave_id)
     if not wavelets:
         raise HTTPException(status_code=404, detail="Wave not found")
@@ -484,7 +529,9 @@ def require_wave(db: Session, user: str, wave_id: str) -> tuple[list[Wavelet], W
     return wavelets, summary
 
 
-def build_blip_tree(user: str, wavelets: list[Wavelet], read_at: datetime | None) -> list[Blip]:
+def build_blip_tree(
+    user: str, wavelets: list[Wavelet], read_at: datetime | None
+) -> list[Blip]:
     nodes: dict[str, Blip] = {}
     parents: dict[str, str | None] = {}
     order: list[str] = []
@@ -499,7 +546,11 @@ def build_blip_tree(user: str, wavelets: list[Wavelet], read_at: datetime | None
             unread=blip_unread(user, wavelet, read_at),
             gadgets=gadgets_of(wavelet),
         )
-        parents[blip_id] = None if blip_id == "b+root" else docs.get("thread", {}).get("parent", "b+root")
+        parents[blip_id] = (
+            None
+            if blip_id == "b+root"
+            else docs.get("thread", {}).get("parent", "b+root")
+        )
         order.append(blip_id)
     roots = []
     for blip_id in order:
@@ -511,11 +562,17 @@ def build_blip_tree(user: str, wavelets: list[Wavelet], read_at: datetime | None
     return roots
 
 
-def touch(db: Session, wave_id: str, actor: str, when: datetime | None = None) -> datetime:
+def touch(
+    db: Session, wave_id: str, actor: str, when: datetime | None = None
+) -> datetime:
     """Record that ACTOR changed the wave: bump the root's modified time and
     version, and mark the wave read for the actor as of the same instant."""
     when = when or datetime.utcnow()
-    root = db.query(Wavelet).filter_by(wave_id=wave_id, wavelet_id=f"{DOMAIN}!conv+root").first()
+    root = (
+        db.query(Wavelet)
+        .filter_by(wave_id=wave_id, wavelet_id=f"{DOMAIN}!conv+root")
+        .first()
+    )
     if root is not None:
         root.last_modified_time = when
         root.version = (root.version or 0) + 1
@@ -524,7 +581,10 @@ def touch(db: Session, wave_id: str, actor: str, when: datetime | None = None) -
 
 
 def online_users() -> dict[str, int]:
-    return {client_id: len(connections) for client_id, connections in manager.active_connections.items()}
+    return {
+        client_id: len(connections)
+        for client_id, connections in manager.active_connections.items()
+    }
 
 
 # ---------------------------------------------------------------- user routes
@@ -538,7 +598,9 @@ def me(user: str = Depends(current_user)) -> Me:
 
 
 @router.get("/folders", response_model=list[FolderCount])
-def folders(user: str = Depends(current_user), db: Session = Depends(get_db)) -> list[FolderCount]:
+def folders(
+    user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> list[FolderCount]:
     rows = []
     for wave_id, wavelets in wave_wavelets(db).items():
         state = state_for(db, user, wave_id)
@@ -549,40 +611,74 @@ def folders(user: str = Depends(current_user), db: Session = Depends(get_db)) ->
     counts = []
     for name in FOLDERS + custom:
         members = [s for s, st in rows if in_folder(user, name, s, st)]
-        counts.append(FolderCount(name=name, total=len(members), unread=sum(1 for s in members if s.unread_count)))
+        counts.append(
+            FolderCount(
+                name=name,
+                total=len(members),
+                unread=sum(1 for s in members if s.unread_count),
+            )
+        )
     return counts
 
 
 @router.get("/waves", response_model=list[WaveSummary])
-def list_waves(folder: str = "inbox", q: str = "", user: str = Depends(current_user),
-               db: Session = Depends(get_db)) -> list[WaveSummary]:
+def list_waves(
+    folder: str = "inbox",
+    q: str = "",
+    user: str = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> list[WaveSummary]:
     results = []
     for wave_id, wavelets in wave_wavelets(db).items():
         state = state_for(db, user, wave_id)
         summary = summarize(user, wave_id, wavelets, state)
-        if visible(user, summary) and in_folder(user, folder, summary, state) and matches(q, summary):
+        if (
+            visible(user, summary)
+            and in_folder(user, folder, summary, state)
+            and matches(q, summary)
+        ):
             results.append(summary)
     results.sort(key=lambda s: s.last_modified or datetime.min, reverse=True)
     return results
 
 
 @router.post("/waves", response_model=WaveSummary, status_code=201)
-def create_wave(new_wave: NewWave, user: str = Depends(current_user), db: Session = Depends(get_db)) -> WaveSummary:
+def create_wave(
+    new_wave: NewWave, user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> WaveSummary:
     wave_id = f"{DOMAIN}!w+{uuid.uuid4().hex[:8]}"
     now = datetime.utcnow()
-    participants = [user] + [normalize_address(a) for a in new_wave.participants if normalize_address(a) != user]
+    participants = [user] + [
+        normalize_address(a)
+        for a in new_wave.participants
+        if normalize_address(a) != user
+    ]
     content: list[Any] = []
     for index, line in enumerate(new_wave.text.splitlines() or [new_wave.title]):
         if index:
             content.append({"type": "line"})
         content.append(line)
     db.add(Wave(wave_id=wave_id, creator=user, created_at=now))
-    db.add(Wavelet(
-        wave_id=wave_id, wavelet_id=f"{DOMAIN}!conv+root", creator=user, creation_time=now,
-        last_modified_time=now, version=1, history_hash="", participants=participants,
-        docs={"main": {"docId": "main", "contributors": [user], "content": content},
-              "digest": {"docId": "digest", "contributors": [user], "content": [new_wave.title]}},
-    ))
+    db.add(
+        Wavelet(
+            wave_id=wave_id,
+            wavelet_id=f"{DOMAIN}!conv+root",
+            creator=user,
+            creation_time=now,
+            last_modified_time=now,
+            version=1,
+            history_hash="",
+            participants=participants,
+            docs={
+                "main": {"docId": "main", "contributors": [user], "content": content},
+                "digest": {
+                    "docId": "digest",
+                    "contributors": [user],
+                    "content": [new_wave.title],
+                },
+            },
+        )
+    )
     db.flush()
     state = state_for(db, user, wave_id, create=True)
     state.read_at = now
@@ -592,10 +688,15 @@ def create_wave(new_wave: NewWave, user: str = Depends(current_user), db: Sessio
 
 
 @router.get("/waves/{wave_id}/view", response_model=WaveView)
-def view_wave(wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)) -> WaveView:
+def view_wave(
+    wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> WaveView:
     wavelets, summary = require_wave(db, user, wave_id)
     state = state_for(db, user, wave_id)
-    return WaveView(**summary.model_dump(), blips=build_blip_tree(user, wavelets, state.read_at if state else None))
+    return WaveView(
+        **summary.model_dump(),
+        blips=build_blip_tree(user, wavelets, state.read_at if state else None),
+    )
 
 
 def _set_state(db: Session, user: str, wave_id: str, **changes: Any) -> WaveSummary:
@@ -608,61 +709,89 @@ def _set_state(db: Session, user: str, wave_id: str, **changes: Any) -> WaveSumm
 
 
 @router.post("/waves/{wave_id}/read", response_model=WaveSummary)
-def mark_read(wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)) -> WaveSummary:
+def mark_read(
+    wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> WaveSummary:
     return _set_state(db, user, wave_id, read_at=datetime.utcnow())
 
 
 @router.post("/waves/{wave_id}/unread", response_model=WaveSummary)
-def mark_unread(wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)) -> WaveSummary:
+def mark_unread(
+    wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> WaveSummary:
     return _set_state(db, user, wave_id, read_at=None)
 
 
 @router.post("/waves/{wave_id}/archive", response_model=WaveSummary)
-def archive(wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)) -> WaveSummary:
+def archive(
+    wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> WaveSummary:
     return _set_state(db, user, wave_id, archived=True)
 
 
 @router.post("/waves/{wave_id}/unarchive", response_model=WaveSummary)
-def unarchive(wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)) -> WaveSummary:
+def unarchive(
+    wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> WaveSummary:
     return _set_state(db, user, wave_id, archived=False)
 
 
 @router.post("/waves/{wave_id}/mute", response_model=WaveSummary)
-def mute(wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)) -> WaveSummary:
+def mute(
+    wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> WaveSummary:
     return _set_state(db, user, wave_id, muted=True, archived=True)
 
 
 @router.post("/waves/{wave_id}/unmute", response_model=WaveSummary)
-def unmute(wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)) -> WaveSummary:
+def unmute(
+    wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> WaveSummary:
     return _set_state(db, user, wave_id, muted=False)
 
 
 @router.post("/waves/{wave_id}/spam", response_model=WaveSummary)
-def report_spam(wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)) -> WaveSummary:
+def report_spam(
+    wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> WaveSummary:
     return _set_state(db, user, wave_id, spam=True)
 
 
 @router.post("/waves/{wave_id}/trash", response_model=WaveSummary)
-def trash(wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)) -> WaveSummary:
+def trash(
+    wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> WaveSummary:
     return _set_state(db, user, wave_id, trashed=True)
 
 
 @router.post("/waves/{wave_id}/restore", response_model=WaveSummary)
-def restore(wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)) -> WaveSummary:
-    return _set_state(db, user, wave_id, trashed=False, spam=False, archived=False, folder=None)
+def restore(
+    wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> WaveSummary:
+    return _set_state(
+        db, user, wave_id, trashed=False, spam=False, archived=False, folder=None
+    )
 
 
 @router.post("/waves/{wave_id}/folder", response_model=WaveSummary)
-def move_to_folder(wave_id: str, move: FolderMove, user: str = Depends(current_user),
-                   db: Session = Depends(get_db)) -> WaveSummary:
+def move_to_folder(
+    wave_id: str,
+    move: FolderMove,
+    user: str = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> WaveSummary:
     if move.name in FOLDERS:
         raise HTTPException(status_code=422, detail=f"{move.name} is a system folder")
     return _set_state(db, user, wave_id, folder=move.name or None)
 
 
 @router.post("/waves/{wave_id}/tags", response_model=WaveSummary)
-def change_tags(wave_id: str, change: TagChange, user: str = Depends(current_user),
-                db: Session = Depends(get_db)) -> WaveSummary:
+def change_tags(
+    wave_id: str,
+    change: TagChange,
+    user: str = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> WaveSummary:
     require_wave(db, user, wave_id)
     state = state_for(db, user, wave_id, create=True)
     tags = [t for t in (state.tags or []) if t not in change.remove]
@@ -671,8 +800,12 @@ def change_tags(wave_id: str, change: TagChange, user: str = Depends(current_use
 
 
 @router.post("/waves/{wave_id}/participants", response_model=WaveSummary)
-def add_participant(wave_id: str, addition: ParticipantAdd, user: str = Depends(current_user),
-                    db: Session = Depends(get_db)) -> WaveSummary:
+def add_participant(
+    wave_id: str,
+    addition: ParticipantAdd,
+    user: str = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> WaveSummary:
     wavelets, _ = require_wave(db, user, wave_id)
     address = normalize_address(addition.address)
     root = wavelets[0]
@@ -680,12 +813,18 @@ def add_participant(wave_id: str, addition: ParticipantAdd, user: str = Depends(
         root.participants = [*(root.participants or []), address]
         touch(db, wave_id, user)
     db.commit()
-    return summarize(user, wave_id, wave_wavelets(db)[wave_id], state_for(db, user, wave_id))
+    return summarize(
+        user, wave_id, wave_wavelets(db)[wave_id], state_for(db, user, wave_id)
+    )
 
 
 @router.post("/waves/{wave_id}/blips", response_model=Blip, status_code=201)
-def reply(wave_id: str, new_blip: NewBlip, user: str = Depends(current_user),
-          db: Session = Depends(get_db)) -> Blip:
+def reply(
+    wave_id: str,
+    new_blip: NewBlip,
+    user: str = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> Blip:
     wavelets, _ = require_wave(db, user, wave_id)
     existing = {blip_id_of(w) for w in wavelets}
     parent = new_blip.parent or "b+root"
@@ -698,40 +837,74 @@ def reply(wave_id: str, new_blip: NewBlip, user: str = Depends(current_user),
         if index:
             content.append({"type": "line"})
         content.append(line)
-    db.add(Wavelet(
-        wave_id=wave_id, wavelet_id=f"{DOMAIN}!{blip_id}", creator=user, creation_time=now,
-        last_modified_time=now, version=1, history_hash="", participants=[user],
-        docs={"main": {"docId": "main", "contributors": [user], "content": content},
-              "thread": {"parent": parent}},
-    ))
+    db.add(
+        Wavelet(
+            wave_id=wave_id,
+            wavelet_id=f"{DOMAIN}!{blip_id}",
+            creator=user,
+            creation_time=now,
+            last_modified_time=now,
+            version=1,
+            history_hash="",
+            participants=[user],
+            docs={
+                "main": {"docId": "main", "contributors": [user], "content": content},
+                "thread": {"parent": parent},
+            },
+        )
+    )
     touch(db, wave_id, user, now)
     db.commit()
-    return Blip(id=blip_id, author=user, created=now, lines=lines_of(content), unread=False)
+    return Blip(
+        id=blip_id, author=user, created=now, lines=lines_of(content), unread=False
+    )
 
 
 @router.get("/waves/{wave_id}/history", response_model=list[HistoryStep])
-def playback(wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)) -> list[HistoryStep]:
+def playback(
+    wave_id: str, user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> list[HistoryStep]:
     wavelets, _ = require_wave(db, user, wave_id)
     ordered = sorted(wavelets, key=lambda w: w.creation_time or datetime.min)
     return [
-        HistoryStep(step=index + 1, blip_id=blip_id_of(w), author=w.creator or "", time=w.creation_time,
-                    text=" / ".join(lines_of((w.docs or {}).get("main", {}).get("content", []))))
+        HistoryStep(
+            step=index + 1,
+            blip_id=blip_id_of(w),
+            author=w.creator or "",
+            time=w.creation_time,
+            text=" / ".join(
+                lines_of((w.docs or {}).get("main", {}).get("content", []))
+            ),
+        )
         for index, w in enumerate(ordered)
     ]
 
 
-@router.post("/waves/{wave_id}/gadgets/{gadget_id}/vote", response_model=list[dict[str, Any]])
-def vote(wave_id: str, gadget_id: str, ballot: Vote, user: str = Depends(current_user),
-         db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+@router.post(
+    "/waves/{wave_id}/gadgets/{gadget_id}/vote", response_model=list[dict[str, Any]]
+)
+def vote(
+    wave_id: str,
+    gadget_id: str,
+    ballot: Vote,
+    user: str = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
     if ballot.choice not in GADGET_CHOICES:
-        raise HTTPException(status_code=422, detail=f"choice must be one of {', '.join(GADGET_CHOICES)}")
+        raise HTTPException(
+            status_code=422, detail=f"choice must be one of {', '.join(GADGET_CHOICES)}"
+        )
     wavelets, _ = require_wave(db, user, wave_id)
     for wavelet in wavelets:
         if any(g["id"] == gadget_id for g in gadgets_of(wavelet)):
             docs = dict(wavelet.docs or {})
             votes = {k: dict(v) for k, v in docs.get("gadgets", {}).items()}
-            tally = {choice: [a for a in votes.get(gadget_id, {}).get(choice, []) if a != user]
-                     for choice in GADGET_CHOICES}
+            tally = {
+                choice: [
+                    a for a in votes.get(gadget_id, {}).get(choice, []) if a != user
+                ]
+                for choice in GADGET_CHOICES
+            }
             tally[ballot.choice].append(user)
             votes[gadget_id] = tally
             docs["gadgets"] = votes
@@ -743,9 +916,15 @@ def vote(wave_id: str, gadget_id: str, ballot: Vote, user: str = Depends(current
 
 
 @router.get("/contacts", response_model=list[Contact])
-def contacts(user: str = Depends(current_user), db: Session = Depends(get_db)) -> list[Contact]:
+def contacts(
+    user: str = Depends(current_user), db: Session = Depends(get_db)
+) -> list[Contact]:
     online = online_users()
-    return [Contact(**participant(a).model_dump(), online=a in online) for a in known_users(db) if a != user]
+    return [
+        Contact(**participant(a).model_dump(), online=a in online)
+        for a in known_users(db)
+        if a != user
+    ]
 
 
 # ---------------------------------------------------------------- admin routes
@@ -754,7 +933,9 @@ admin_router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
 @admin_router.get("/stats", response_model=AdminStats)
-def admin_stats(_: str = Depends(current_admin), db: Session = Depends(get_db)) -> AdminStats:
+def admin_stats(
+    _: str = Depends(current_admin), db: Session = Depends(get_db)
+) -> AdminStats:
     return AdminStats(
         version=__version__,
         waves=len(wave_wavelets(db)),
@@ -765,32 +946,57 @@ def admin_stats(_: str = Depends(current_admin), db: Session = Depends(get_db)) 
 
 
 @admin_router.get("/users", response_model=list[AdminUser])
-def admin_users(_: str = Depends(current_admin), db: Session = Depends(get_db)) -> list[AdminUser]:
+def admin_users(
+    _: str = Depends(current_admin), db: Session = Depends(get_db)
+) -> list[AdminUser]:
     grouped = wave_wavelets(db)
     online = online_users()
     users = []
     for address in known_users(db):
-        member_of = [wid for wid, ws in grouped.items()
-                     if any(address == w.creator or address in (w.participants or []) for w in ws)]
+        member_of = [
+            wid
+            for wid, ws in grouped.items()
+            if any(
+                address == w.creator or address in (w.participants or []) for w in ws
+            )
+        ]
         created = [wid for wid, ws in grouped.items() if ws[0].creator == address]
-        users.append(AdminUser(address=address, waves=len(member_of), created=len(created), online=address in online))
+        users.append(
+            AdminUser(
+                address=address,
+                waves=len(member_of),
+                created=len(created),
+                online=address in online,
+            )
+        )
     return users
 
 
 @admin_router.get("/waves", response_model=list[WaveSummary])
-def admin_waves(_: str = Depends(current_admin), db: Session = Depends(get_db)) -> list[WaveSummary]:
+def admin_waves(
+    _: str = Depends(current_admin), db: Session = Depends(get_db)
+) -> list[WaveSummary]:
     summaries = [summarize("", wid, ws, None) for wid, ws in wave_wavelets(db).items()]
-    return sorted(summaries, key=lambda s: s.last_modified or datetime.min, reverse=True)
+    return sorted(
+        summaries, key=lambda s: s.last_modified or datetime.min, reverse=True
+    )
 
 
 @admin_router.get("/waves/{wave_id}", response_model=list[dict[str, Any]])
-def admin_wave_raw(wave_id: str, _: str = Depends(current_admin), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def admin_wave_raw(
+    wave_id: str, _: str = Depends(current_admin), db: Session = Depends(get_db)
+) -> list[dict[str, Any]]:
     wavelets = wave_wavelets(db).get(wave_id)
     if not wavelets:
         raise HTTPException(status_code=404, detail="Wave not found")
     return [
-        {"wavelet_id": w.wavelet_id, "creator": w.creator, "version": w.version,
-         "created": w.creation_time.isoformat() if w.creation_time else None,
-         "participants": w.participants, "docs": w.docs}
+        {
+            "wavelet_id": w.wavelet_id,
+            "creator": w.creator,
+            "version": w.version,
+            "created": w.creation_time.isoformat() if w.creation_time else None,
+            "participants": w.participants,
+            "docs": w.docs,
+        }
         for w in wavelets
     ]

@@ -30,8 +30,27 @@ from hypothesis import strategies as st
 
 DOMAIN = "localhost"
 PUBLIC = f"public@{DOMAIN}"
-NAMES = ["alice", "bob", "charlie", "dave", "erin", "frank", "grace", "heidi", "ivan", "judy",
-         "mallory", "niaj", "olivia", "peggy", "rupert", "sybil", "trent", "victor", "walter"]
+NAMES = [
+    "alice",
+    "bob",
+    "charlie",
+    "dave",
+    "erin",
+    "frank",
+    "grace",
+    "heidi",
+    "ivan",
+    "judy",
+    "mallory",
+    "niaj",
+    "olivia",
+    "peggy",
+    "rupert",
+    "sybil",
+    "trent",
+    "victor",
+    "walter",
+]
 BASE_TIME = datetime(2026, 1, 1, 9, 0, 0)
 
 
@@ -43,6 +62,7 @@ class Theme:
     the root blip; the chain is the conversation in order, so the n-th reply
     of a wave says the n-th thing and threads read as a discussion rather
     than word salad. Dates put the wave in its era."""
+
     name: str
     start: datetime
     titles: tuple[str, ...]
@@ -52,7 +72,8 @@ class Theme:
 
 THEMES: tuple[Theme, ...] = (
     Theme(
-        "io2010-live", datetime(2010, 5, 19, 9, 0),
+        "io2010-live",
+        datetime(2010, 5, 19, 9, 0),
         titles=(
             "Live Wave: Developing with HTML5 Wednesday May 19, at 3:00pm-4:00pm, Room #5 (More Info)",
             "Live Wave: Measure in milliseconds redux: Meet Speed Tracer Wednesday May 19, at 10:45am-11:45am",
@@ -81,7 +102,8 @@ THEMES: tuple[Theme, ...] = (
         ),
     ),
     Theme(
-        "sandbox-2009", datetime(2009, 6, 1, 10, 0),
+        "sandbox-2009",
+        datetime(2009, 6, 1, 10, 0),
         titles=(
             "So how was Google I/O for you?",
             "Who has invites left?",
@@ -106,7 +128,8 @@ THEMES: tuple[Theme, ...] = (
         ),
     ),
     Theme(
-        "fedone", datetime(2009, 7, 22, 14, 0),
+        "fedone",
+        datetime(2009, 7, 22, 14, 0),
         titles=(
             "FedOne: build from hg trunk fails with ant",
             "Federating with wavesandbox.com over XMPP",
@@ -129,7 +152,8 @@ THEMES: tuple[Theme, ...] = (
         ),
     ),
     Theme(
-        "emacs-client", datetime(2010, 8, 1, 20, 0),
+        "emacs-client",
+        datetime(2010, 8, 1, 20, 0),
         titles=(
             "Emacs Wave client: websocket mode",
             "M-x wave-list shows nothing",
@@ -151,7 +175,8 @@ THEMES: tuple[Theme, ...] = (
         ),
     ),
     Theme(
-        "robots-gadgets", datetime(2010, 2, 8, 11, 0),
+        "robots-gadgets",
+        datetime(2010, 2, 8, 11, 0),
         titles=(
             "Friday lunch: who is in?",
             "Writing a robot on App Engine with the Robots API v2",
@@ -173,7 +198,8 @@ THEMES: tuple[Theme, ...] = (
         ),
     ),
     Theme(
-        "end-of-wave", datetime(2010, 8, 4, 18, 0),
+        "end-of-wave",
+        datetime(2010, 8, 4, 18, 0),
         titles=(
             "Google stops developing Wave as a standalone product",
             "Export your waves before the shutdown",
@@ -200,9 +226,9 @@ THEMES_BY_NAME = {theme.name: theme for theme in THEMES}
 class BlipSpec:
     blip_id: str
     author: str
-    parent: str | None          # None only for b+root
+    parent: str | None  # None only for b+root
     lines: list[str]
-    minutes: int                 # offset from the wave's start
+    minutes: int  # offset from the wave's start
     gadget: dict[str, list[str]] | None = None  # choice -> voters
 
 
@@ -239,6 +265,7 @@ class World:
 
 # ---------------------------------------------------------------- strategies
 
+
 def unicode_text() -> st.SearchStrategy[str]:
     printable = st.characters(blacklist_categories=("Cs", "Cc", "Co", "Cn"))
     return st.text(printable, min_size=1, max_size=120).map(str.strip).filter(bool)
@@ -251,15 +278,23 @@ def themed(lines: st.SearchStrategy[str], edgy: bool) -> st.SearchStrategy[str]:
 
 def chain_lines(theme: Theme, number: int, count: int) -> list[str]:
     """COUNT consecutive lines of THEME's conversation, starting at reply NUMBER."""
-    return [theme.chain[(number + offset) % len(theme.chain)] for offset in range(count)]
+    return [
+        theme.chain[(number + offset) % len(theme.chain)] for offset in range(count)
+    ]
 
 
 @st.composite
-def wave_specs(draw: st.DrawFn, index: int, users: list[str], edgy: bool, prefix: str = "s") -> WaveSpec:
+def wave_specs(
+    draw: st.DrawFn, index: int, users: list[str], edgy: bool, prefix: str = "s"
+) -> WaveSpec:
     theme = draw(st.sampled_from(THEMES))
     creator = draw(st.sampled_from(users))
     others = [u for u in users if u != creator]
-    invited = draw(st.lists(st.sampled_from(others), unique=True, max_size=len(others))) if others else []
+    invited = (
+        draw(st.lists(st.sampled_from(others), unique=True, max_size=len(others)))
+        if others
+        else []
+    )
     participants = [creator, *invited]
     if draw(st.integers(0, 4)) == 0:
         participants.append(PUBLIC)
@@ -274,8 +309,15 @@ def wave_specs(draw: st.DrawFn, index: int, users: list[str], edgy: bool, prefix
         lines = chain_lines(theme, number, draw(st.integers(1, 3)))
         if edgy and draw(st.booleans()):
             lines[0] = draw(unicode_text())
-        blips.append(BlipSpec(f"b+{prefix}{index}r{number}", draw(st.sampled_from(authors)), parent,
-                              lines, 5 * (number + 1)))
+        blips.append(
+            BlipSpec(
+                f"b+{prefix}{index}r{number}",
+                draw(st.sampled_from(authors)),
+                parent,
+                lines,
+                5 * (number + 1),
+            )
+        )
     if draw(st.integers(0, 3)) == 0:
         host = draw(st.sampled_from(blips))
         voters = draw(st.lists(st.sampled_from(authors), unique=True))
@@ -284,40 +326,79 @@ def wave_specs(draw: st.DrawFn, index: int, users: list[str], edgy: bool, prefix
             columns[draw(st.sampled_from(sorted(columns)))].append(voter)
         host.gadget = columns
     # Within two weeks of the theme's date, so a dataset reads as its era.
-    return WaveSpec(f"{DOMAIN}!w+{prefix}{index}", creator, title, participants, blips,
-                    draw(st.integers(0, 60 * 24 * 14)), theme.start)
+    return WaveSpec(
+        f"{DOMAIN}!w+{prefix}{index}",
+        creator,
+        title,
+        participants,
+        blips,
+        draw(st.integers(0, 60 * 24 * 14)),
+        theme.start,
+    )
 
 
 @st.composite
-def worlds(draw: st.DrawFn, max_users: int = 8, max_waves: int = 6, edgy: bool = False,
-           prefix: str = "s") -> World:
-    names = draw(st.lists(st.sampled_from(NAMES), min_size=2, max_size=max_users, unique=True))
+def worlds(
+    draw: st.DrawFn,
+    max_users: int = 8,
+    max_waves: int = 6,
+    edgy: bool = False,
+    prefix: str = "s",
+) -> World:
+    names = draw(
+        st.lists(st.sampled_from(NAMES), min_size=2, max_size=max_users, unique=True)
+    )
     users = [f"{name}@{DOMAIN}" for name in names]
-    waves = [draw(wave_specs(i, users, edgy, prefix)) for i in range(draw(st.integers(1, max_waves)))]
+    waves = [
+        draw(wave_specs(i, users, edgy, prefix))
+        for i in range(draw(st.integers(1, max_waves)))
+    ]
     states = []
     for wave in waves:
         for user in users:
-            if (user not in wave.participants and PUBLIC not in wave.participants) or not draw(st.booleans()):
+            if (
+                user not in wave.participants and PUBLIC not in wave.participants
+            ) or not draw(st.booleans()):
                 continue
-            states.append(StateSpec(
-                user=user, wave_id=wave.wave_id,
-                folder=draw(st.one_of(st.none(), st.sampled_from(["work", "later", "proj-x"]))),
-                archived=draw(st.booleans()), muted=draw(st.integers(0, 5)) == 0,
-                spam=draw(st.integers(0, 8)) == 0, trashed=draw(st.integers(0, 8)) == 0,
-                read_after_blips=draw(st.one_of(st.none(), st.integers(1, len(wave.blips)))),
-                tags=draw(st.lists(st.sampled_from(["urgent", "help", "idea", "todo"]), unique=True, max_size=2)),
-            ))
+            states.append(
+                StateSpec(
+                    user=user,
+                    wave_id=wave.wave_id,
+                    folder=draw(
+                        st.one_of(
+                            st.none(), st.sampled_from(["work", "later", "proj-x"])
+                        )
+                    ),
+                    archived=draw(st.booleans()),
+                    muted=draw(st.integers(0, 5)) == 0,
+                    spam=draw(st.integers(0, 8)) == 0,
+                    trashed=draw(st.integers(0, 8)) == 0,
+                    read_after_blips=draw(
+                        st.one_of(st.none(), st.integers(1, len(wave.blips)))
+                    ),
+                    tags=draw(
+                        st.lists(
+                            st.sampled_from(["urgent", "help", "idea", "todo"]),
+                            unique=True,
+                            max_size=2,
+                        )
+                    ),
+                )
+            )
     return World(users, waves, states)
 
 
 def known_users(world: World) -> list[str]:
     """Users the server can authenticate: identity is derived from wave data
     (creators, participants, authors), so a user in no wave cannot log in."""
-    seen = {a for w in world.waves for a in [*w.participants, *(b.author for b in w.blips)]}
+    seen = {
+        a for w in world.waves for a in [*w.participants, *(b.author for b in w.blips)]
+    }
     return [u for u in world.users if u in seen]
 
 
 # ---------------------------------------------------------------- writer
+
 
 def blip_time(wave: WaveSpec, blip: BlipSpec) -> datetime:
     return wave.era_start + timedelta(minutes=wave.start_minutes + blip.minutes)
@@ -330,8 +411,13 @@ def write_world(session: Any, world: World) -> None:
     from wave_client_server.wave_server import Wave, Wavelet
 
     for wave in world.waves:
-        session.add(Wave(wave_id=wave.wave_id, creator=wave.creator,
-                         created_at=blip_time(wave, wave.blips[0])))
+        session.add(
+            Wave(
+                wave_id=wave.wave_id,
+                creator=wave.creator,
+                created_at=blip_time(wave, wave.blips[0]),
+            )
+        )
         last = max(blip_time(wave, b) for b in wave.blips)
         for blip in wave.blips:
             content: list[Any] = []
@@ -341,40 +427,68 @@ def write_world(session: Any, world: World) -> None:
                 content.append(line)
             docs: dict[str, Any] = {"main": {"content": content}}
             if blip.gadget is not None:
-                content += [{"type": "line"}, {"type": "gadget", "attributes": {"id": "poll", "kind": "yesnomaybe"}}]
+                content += [
+                    {"type": "line"},
+                    {
+                        "type": "gadget",
+                        "attributes": {"id": "poll", "kind": "yesnomaybe"},
+                    },
+                ]
                 docs["gadgets"] = {"poll": blip.gadget}
             is_root = blip.parent is None
             if is_root:
                 docs["digest"] = {"content": [wave.title]}
             else:
                 docs["thread"] = {"parent": blip.parent}
-            session.add(Wavelet(
-                wave_id=wave.wave_id,
-                wavelet_id=f"{DOMAIN}!conv+root" if is_root else f"{DOMAIN}!{blip.blip_id}",
-                creator=blip.author, creation_time=blip_time(wave, blip),
-                last_modified_time=last if is_root else blip_time(wave, blip), version=1, history_hash="",
-                participants=wave.participants if is_root else [blip.author], docs=docs,
-            ))
+            session.add(
+                Wavelet(
+                    wave_id=wave.wave_id,
+                    wavelet_id=f"{DOMAIN}!conv+root"
+                    if is_root
+                    else f"{DOMAIN}!{blip.blip_id}",
+                    creator=blip.author,
+                    creation_time=blip_time(wave, blip),
+                    last_modified_time=last if is_root else blip_time(wave, blip),
+                    version=1,
+                    history_hash="",
+                    participants=wave.participants if is_root else [blip.author],
+                    docs=docs,
+                )
+            )
     waves_by_id = {w.wave_id: w for w in world.waves}
     for state in world.states:
         wave = waves_by_id[state.wave_id]
         read_at = None
         if state.read_after_blips:
             ordered = sorted(wave.blips, key=lambda b: b.minutes)
-            read_at = blip_time(wave, ordered[state.read_after_blips - 1]) + timedelta(seconds=30)
-        session.add(UserWaveState(user=state.user, wave_id=state.wave_id, folder=state.folder,
-                                  archived=state.archived, muted=state.muted, spam=state.spam,
-                                  trashed=state.trashed, read_at=read_at, tags=state.tags))
+            read_at = blip_time(wave, ordered[state.read_after_blips - 1]) + timedelta(
+                seconds=30
+            )
+        session.add(
+            UserWaveState(
+                user=state.user,
+                wave_id=state.wave_id,
+                folder=state.folder,
+                archived=state.archived,
+                muted=state.muted,
+                spam=state.spam,
+                trashed=state.trashed,
+                read_at=read_at,
+                tags=state.tags,
+            )
+        )
     session.commit()
 
 
 # ---------------------------------------------------------------- UI coverage
+
 
 def thread_depth(wave: WaveSpec) -> int:
     parents = {b.blip_id: b.parent for b in wave.blips}
 
     def depth(blip_id: str | None) -> int:
         return 0 if blip_id is None else 1 + depth(parents[blip_id])
+
     return max(depth(b.blip_id) for b in wave.blips)
 
 
@@ -383,7 +497,12 @@ def _unread_somewhere(world: World) -> bool:
     for state in world.states:
         wave = by_id[state.wave_id]
         if state.read_after_blips and state.read_after_blips < len(wave.blips):
-            if any(b.author != state.user for b in sorted(wave.blips, key=lambda b: b.minutes)[state.read_after_blips:]):
+            if any(
+                b.author != state.user
+                for b in sorted(wave.blips, key=lambda b: b.minutes)[
+                    state.read_after_blips :
+                ]
+            ):
                 return True
     return any(len(w.blips) > 1 for w in world.waves)
 
@@ -391,27 +510,39 @@ def _unread_somewhere(world: World) -> bool:
 # Each feature is a client state the Emacs UI (and web views) must render.
 UI_FEATURES: dict[str, Callable[[World], bool]] = {
     "unread wave": _unread_somewhere,
-    "fully read wave": lambda w: any(s.read_after_blips == len(next(x for x in w.waves if x.wave_id == s.wave_id).blips) for s in w.states),
+    "fully read wave": lambda w: any(
+        s.read_after_blips
+        == len(next(x for x in w.waves if x.wave_id == s.wave_id).blips)
+        for s in w.states
+    ),
     "muted wave": lambda w: any(s.muted for s in w.states),
-    "archived wave": lambda w: any(s.archived and not (s.spam or s.trashed) for s in w.states),
+    "archived wave": lambda w: any(
+        s.archived and not (s.spam or s.trashed) for s in w.states
+    ),
     "custom folder": lambda w: any(s.folder for s in w.states),
     "tagged wave": lambda w: any(s.tags for s in w.states),
     "spam": lambda w: any(s.spam for s in w.states),
     "trash": lambda w: any(s.trashed for s in w.states),
     "public wave": lambda w: any(PUBLIC in x.participants for x in w.waves),
-    "gadget, all columns voted": lambda w: any(b.gadget and all(b.gadget.values()) for x in w.waves for b in x.blips),
+    "gadget, all columns voted": lambda w: any(
+        b.gadget and all(b.gadget.values()) for x in w.waves for b in x.blips
+    ),
     # Root replies render beside the root, so a chain of 4 blips (root and
     # three nested replies) is what produces two visible indent levels.
     "reply nested 2 deep": lambda w: any(thread_depth(x) >= 4 for x in w.waves),
     "single-blip wave": lambda w: any(len(x.blips) == 1 for x in w.waves),
     ">= 6 participants": lambda w: any(len(x.participants) >= 6 for x in w.waves),
     "title >= 60 chars": lambda w: any(len(x.title) >= 60 for x in w.waves),
-    "multi-line blip": lambda w: any(len(b.lines) >= 3 for x in w.waves for b in x.blips),
+    "multi-line blip": lambda w: any(
+        len(b.lines) >= 3 for x in w.waves for b in x.blips
+    ),
 }
 
 
 @st.composite
-def world_batches(draw: st.DrawFn, max_worlds: int = 40, edgy: bool = False) -> list[World]:
+def world_batches(
+    draw: st.DrawFn, max_worlds: int = 40, edgy: bool = False
+) -> list[World]:
     """Several worlds with distinct id prefixes, mergeable into one database."""
     count = draw(st.integers(1, max_worlds))
     return [draw(worlds(edgy=edgy, prefix=f"g{number}x")) for number in range(count)]
@@ -422,7 +553,9 @@ def merge(parts: list[World]) -> World:
     users: list[str] = []
     for part in parts:
         users += [u for u in part.users if u not in users]
-    return World(users, [w for p in parts for w in p.waves], [s for p in parts for s in p.states])
+    return World(
+        users, [w for p in parts for w in p.waves], [s for p in parts for s in p.states]
+    )
 
 
 def coverage(world: World) -> dict[str, bool]:

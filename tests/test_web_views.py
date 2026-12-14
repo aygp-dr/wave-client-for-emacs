@@ -25,9 +25,18 @@ def user_address():
     now = datetime.utcnow()
     db = SessionLocal()
     db.add(Wave(wave_id=wave_id, creator=address))
-    db.add(Wavelet(wave_id=wave_id, wavelet_id="localhost!conv+root", creator=address,
-                   creation_time=now, last_modified_time=now, version=1,
-                   participants=[address], docs={"main": {"content": ["hello"]}}))
+    db.add(
+        Wavelet(
+            wave_id=wave_id,
+            wavelet_id="localhost!conv+root",
+            creator=address,
+            creation_time=now,
+            last_modified_time=now,
+            version=1,
+            participants=[address],
+            docs={"main": {"content": ["hello"]}},
+        )
+    )
     db.commit()
     db.close()
     yield address
@@ -43,7 +52,9 @@ def local_part(address):
 
 
 @pytest.mark.parametrize("path, realm", [("/admin", "wave-admin"), ("/app", "wave")])
-def test_no_credentials_with_mock_login_off_is_401_with_challenge(path, realm, monkeypatch):
+def test_no_credentials_with_mock_login_off_is_401_with_challenge(
+    path, realm, monkeypatch
+):
     monkeypatch.setenv("WAVE_MOCK_LOGIN", "0")
     response = client.get(path, follow_redirects=False)
     assert response.status_code == 401
@@ -71,12 +82,23 @@ def mock_users(monkeypatch):
     now = datetime.utcnow()
     db = SessionLocal()
     db.add(Wave(wave_id=wave_id, creator=admin))
-    db.add(Wavelet(wave_id=wave_id, wavelet_id="localhost!conv+root", creator=admin,
-                   creation_time=now, last_modified_time=now, version=1,
-                   participants=[admin, plain], docs={"main": {"content": ["hello"]}}))
+    db.add(
+        Wavelet(
+            wave_id=wave_id,
+            wavelet_id="localhost!conv+root",
+            creator=admin,
+            creation_time=now,
+            last_modified_time=now,
+            version=1,
+            participants=[admin, plain],
+            docs={"main": {"content": ["hello"]}},
+        )
+    )
     db.commit()
     db.close()
-    monkeypatch.setenv("WAVE_MOCK_USERS", f"{local_part(admin)},{local_part(plain)},ghost{tag}")
+    monkeypatch.setenv(
+        "WAVE_MOCK_USERS", f"{local_part(admin)},{local_part(plain)},ghost{tag}"
+    )
     monkeypatch.setenv("WAVE_ADMINS", local_part(admin))
     yield admin, plain
     db = SessionLocal()
@@ -97,12 +119,17 @@ def test_login_page_lists_known_mock_users_and_marks_admin(mock_users):
 def test_mock_login_opens_app_and_api(mock_users):
     _, plain = mock_users
     browser = TestClient(app)
-    response = browser.post("/login", data={"user": plain, "to": "/app"}, follow_redirects=False)
+    response = browser.post(
+        "/login", data={"user": plain, "to": "/app"}, follow_redirects=False
+    )
     assert (response.status_code, response.headers["location"]) == (303, "/app")
     assert browser.get("/app").status_code == 200
     me = browser.get("/api/me").json()
     assert (me["address"], me["is_admin"]) == (plain, False)
-    assert browser.get("/admin", follow_redirects=False).headers["location"] == "/login?error=not-admin"
+    assert (
+        browser.get("/admin", follow_redirects=False).headers["location"]
+        == "/login?error=not-admin"
+    )
     assert browser.get("/api/admin/stats").status_code == 401
     browser.get("/logout")
     assert browser.get("/app", follow_redirects=False).status_code == 303
@@ -111,7 +138,9 @@ def test_mock_login_opens_app_and_api(mock_users):
 def test_mock_admin_reaches_admin_page_and_api(mock_users):
     admin, _ = mock_users
     browser = TestClient(app)
-    response = browser.post("/login", data={"user": admin, "to": "/admin"}, follow_redirects=False)
+    response = browser.post(
+        "/login", data={"user": admin, "to": "/admin"}, follow_redirects=False
+    )
     assert response.headers["location"] == "/admin"
     assert browser.get("/admin").status_code == 200
     assert browser.get("/api/admin/stats").status_code == 200
@@ -120,8 +149,18 @@ def test_mock_admin_reaches_admin_page_and_api(mock_users):
 
 def test_admin_user_by_basic_auth_reaches_admin(mock_users):
     admin, plain = mock_users
-    assert client.get("/api/admin/stats", auth=(local_part(admin), local_part(admin))).status_code == 200
-    assert client.get("/api/admin/stats", auth=(local_part(plain), local_part(plain))).status_code == 401
+    assert (
+        client.get(
+            "/api/admin/stats", auth=(local_part(admin), local_part(admin))
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(
+            "/api/admin/stats", auth=(local_part(plain), local_part(plain))
+        ).status_code
+        == 401
+    )
 
 
 def test_login_rejects_users_not_offered(mock_users):
@@ -175,8 +214,10 @@ def test_app_page_with_user_credentials(user_address):
     assert name not in response.text
 
 
-@pytest.mark.parametrize("file_name, namespace", [("app.cljs", "(ns wave.app"),
-                                                   ("admin.cljs", "(ns wave.admin")])
+@pytest.mark.parametrize(
+    "file_name, namespace",
+    [("app.cljs", "(ns wave.app"), ("admin.cljs", "(ns wave.admin")],
+)
 def test_cljs_sources_are_served(file_name, namespace):
     response = client.get(f"/web/{file_name}")
     assert response.status_code == 200
